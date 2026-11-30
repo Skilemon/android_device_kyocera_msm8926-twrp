@@ -1,0 +1,59 @@
+# TWRP recovery.fstab - Kyocera msm8926 family (KC-01 / KYL23)
+#
+# This is the tree's *version 1* fstab: <mount point> <fstype> <device>
+# <flags=...>.  The LineageOS build cannot use it - seven's releasetools
+# treats fstab_version 2 as the only real format and its version 1 branch is
+# broken (common.py's Partition() gained a `context` argument that branch
+# never passes) - so the ROM gets recovery-lineage.fstab instead and
+# BoardConfigCommon.mk picks between the two by product name.  Keep this file
+# four-column; TWRP is the only reader.
+#
+# Derived from the fstab that ships inside the STOCK recovery ramdisk
+# (etc/recovery.fstab and fstab.qcom), plus /carrier which is present on
+# the device but missing from the stock recovery table.
+#
+# WARNING: /persist, /modem, /carrier and /sysprop hold per-unit factory
+# data (RF calibration, IMEI-related blobs, carrier config).  They are
+# readable/backupable on purpose, but never format or restore them from
+# another unit.
+#
+# Why /system appears twice.  Install Image lists a partition only when
+# TWPartition::Can_Flash_Img is true, and TWPartition::Flash_Image then bails
+# out on the first line if Backup_Method is BM_FILES ("Cannot flash images to
+# file systems").  /system is ext4, so Setup_File_System() gives it BM_FILES
+# and adding flags=flashimg to that line would only put a dead entry in the
+# list.  The way in is the mount point TWRP special-cases: /system_image with
+# fstype emmc takes the Setup_Image() path (BM_DD, Can_Flash_Img = true) while
+# pointing at the same by-name node, so Install Image gets a "System" entry
+# that really writes raw.  backup=0 keeps the second entry out of the backup
+# list, where it would otherwise collide with /system's "System".
+#
+# /system_image must never be mounted, formatted, wiped or resized - it is a
+# write path for system.img and nothing else.  Mount, backup and wipe the
+# ext4 entry above as usual.
+#
+# display= and backupname= are not the same knob, and both are needed here.
+# Process_TW_Flags() clears Display_Name and Backup_Display_Name, applies the
+# flags, then restores whichever the flags left empty - so display= alone only
+# sets Display_Name (mount/wipe pages) and leaves Backup_Display_Name at the
+# "System Image" that Setup() assigned for /system_image.  The Install Image
+# picker renders Backup_Display_Name, which is why the entry used to read
+# "System Image", translated to "System 镜像" by twres/languages/zh_CN.xml.
+# backupname= overrides Backup_Display_Name and makes both read "System".
+
+/boot           emmc    /dev/block/platform/msm_sdcc.1/by-name/boot         flags=backup=1;flashimg=1
+/recovery       emmc    /dev/block/platform/msm_sdcc.1/by-name/recovery     flags=backup=1;flashimg=1
+/misc           emmc    /dev/block/platform/msm_sdcc.1/by-name/misc         flags=backup=1;display="Misc"
+
+/system         ext4    /dev/block/platform/msm_sdcc.1/by-name/system       flags=backup=1;display="System"
+/system_image   emmc    /dev/block/platform/msm_sdcc.1/by-name/system       flags=display="System";backupname="System";backup=0
+/cache          ext4    /dev/block/platform/msm_sdcc.1/by-name/cache        flags=backup=1;display="Cache"
+/data           ext4    /dev/block/platform/msm_sdcc.1/by-name/userdata     flags=backup=1;display="Data"
+
+/persist        ext4    /dev/block/platform/msm_sdcc.1/by-name/persist      flags=backup=1;display="Persist"
+/modem          emmc    /dev/block/platform/msm_sdcc.1/by-name/modem        flags=backup=1;display="Modem";flashimg=1
+/carrier        ext4    /dev/block/platform/msm_sdcc.1/by-name/carrier      flags=backup=1;display="Carrier"
+/sysprop        ext4    /dev/block/platform/msm_sdcc.1/by-name/sysprop      flags=display="Sysprop"
+
+/external_sd    vfat    /dev/block/mmcblk1p1                                flags=display="MicroSD";storage;wipeingui;removable
+/usb-otg        auto    /dev/block/sda1                                     flags=display="USB-OTG";storage;wipeingui;removable

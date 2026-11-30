@@ -1,0 +1,11 @@
+# Built recovery images
+*.img
+!**/prebuilt/**/*.img
+!**/prebuilt/stock/*.img
+
+out/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
