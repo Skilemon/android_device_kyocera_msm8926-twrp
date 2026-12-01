@@ -10,11 +10,14 @@ on:
         type: choice
         options: [all, kyl23, kc01]
   push:
+    # TWRP lives on its own branch in its own repository; the 14.1 device tree
+    # is a different repository entirely, so this filter cannot collide with it.
     branches: [twrp-7.1]
     paths:
-      - 'msm8926-common/**'
       - 'kc01/**'
       - 'kyl23/**'
+      - 'msm8926-common/**'
+      - 'tools/**'
       - '.github/workflows/twrp.yml'
 
 concurrency:
@@ -91,7 +94,9 @@ jobs:
       - name: Check the prebuilt inputs
         run: |
           set -ex
-          C=local/device/kyocera/msm8926-common/prebuilt
+          # The repo root is device/kyocera, so prebuilt/ sits one level down
+          # from the checkout, not under a device/kyocera/ mirror of it.
+          C=local/msm8926-common/prebuilt
           ls -l "$C" "$C/stock"
           test -f "$C/kernel"
           test -f "$C/stock/ramdisk.gz"
@@ -114,7 +119,7 @@ jobs:
           # field by one.  This device is (200, 8, 0, 0x10001) -> offset 0xec800.
           python3 - <<'PY'
           import struct
-          p = "local/device/kyocera/msm8926-common/prebuilt/stock/dtb-kyl23.img"
+          p = "local/msm8926-common/prebuilt/stock/dtb-kyl23.img"
           d = open(p, "rb").read()
           assert d[:4] == b"QCDT", "not a QCDT blob"
           ver, cnt = struct.unpack_from("<2I", d, 4)
@@ -129,7 +134,7 @@ jobs:
           PY
           python3 - <<'PY'
           import gzip
-          p = "local/device/kyocera/msm8926-common/prebuilt/stock/ramdisk.gz"
+          p = "local/msm8926-common/prebuilt/stock/ramdisk.gz"
           d = open(p, "rb").read()
           assert d[:2] == b"\x1f\x8b", "ramdisk is not gzip"
           cpio = gzip.decompress(d)
@@ -162,12 +167,11 @@ jobs:
           cd "$ROM"
           rm -rf "device/kyocera"
           mkdir -p device/kyocera
-          # The repo root *is* device/kyocera now, so the three product
-          # directories go in one level down.  .github/ is left behind - the
-          # build does not look at it.
-          cp -r "$GITHUB_WORKSPACE/local/msm8926-common" \
-                "$GITHUB_WORKSPACE/local/kc01" \
-                "$GITHUB_WORKSPACE/local/kyl23" device/kyocera/
+          # Three trees, named explicitly: the repository root also carries
+          # docs/ and tools/, which the build has no use for under device/.
+          cp -r "$GITHUB_WORKSPACE/local/kc01" \
+                "$GITHUB_WORKSPACE/local/kyl23" \
+                "$GITHUB_WORKSPACE/local/msm8926-common" device/kyocera/
           find device/kyocera -maxdepth 2 -type f | sort
           # Both codenames must be present: the matrix build only differs in
           # which product it lunches, everything else is shared.
@@ -192,7 +196,7 @@ jobs:
           ROOT="$ROM/out/target/product/$DEVICE/recovery/root"
           test -d "$ROOT"
           ls "$ROOT/sbin/recovery" "$ROOT/etc/recovery.fstab"
-          C="$GITHUB_WORKSPACE/local/device/kyocera/msm8926-common/prebuilt"
+          C="$GITHUB_WORKSPACE/local/msm8926-common/prebuilt"
           # Checked before the packer runs, not after: a missing module should
           # stop the job before it spends time building an image without it.
           test -f "$C/kc_wp.ko"
